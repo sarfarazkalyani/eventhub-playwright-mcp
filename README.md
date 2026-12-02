@@ -2,6 +2,8 @@
 
 [![Playwright Tests](https://github.com/sarfarazkalyani/eventhub-playwright-mcp/actions/workflows/playwright.yml/badge.svg?branch=main)](https://github.com/sarfarazkalyani/eventhub-playwright-mcp/actions/workflows/playwright.yml)
 
+[View Playwright report](https://sarfarazkalyani.github.io/eventhub-playwright-mcp/)
+
 A Playwright JavaScript end-to-end test for the EventHub practice app. The test signs in, books three tickets for **Hollywood Monsoon Night — Los Angeles**, verifies the event and ticket count, cancels the booking it created, and signs out.
 
 ## Run locally

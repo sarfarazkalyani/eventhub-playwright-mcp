@@ -21,10 +21,70 @@ jobs:
       env:
         EVENTHUB_EMAIL: ${{ secrets.EVENTHUB_EMAIL }}
         EVENTHUB_PASSWORD: ${{ secrets.EVENTHUB_PASSWORD }}
-      run: npx playwright test
+      run: |
+        if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF" == "refs/heads/main" ]]; then
+          npx playwright test --trace=off
+        else
+          npx playwright test
+        fi
     - uses: actions/upload-artifact@v4
       if: ${{ !cancelled() }}
       with:
         name: playwright-report
         path: playwright-report/
         retention-days: 30
+    - name: Prepare public Playwright report
+      if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+      env:
+        EVENTHUB_EMAIL: ${{ secrets.EVENTHUB_EMAIL }}
+        EVENTHUB_PASSWORD: ${{ secrets.EVENTHUB_PASSWORD }}
+      run: |
+        python3 - <<'PY'
+        import base64
+        import html
+        import io
+        import json
+        import os
+        import re
+        import zipfile
+        from pathlib import Path
+
+        report = Path("playwright-report/index.html").read_bytes()
+        payload = re.search(rb'id="playwrightReportBase64">data:application/zip;base64,([^<]+)', report)
+        if not payload:
+            raise SystemExit("Playwright report data could not be verified.")
+        with zipfile.ZipFile(io.BytesIO(base64.b64decode(payload[1]))) as archive:
+            contents = [report, *(archive.read(name) for name in archive.namelist())]
+
+        for key in ("EVENTHUB_EMAIL", "EVENTHUB_PASSWORD"):
+            value = os.environ[key]
+            variants = (value, html.escape(value), json.dumps(value)[1:-1])
+            if not value or any(v.encode() in data for v in variants for data in contents):
+                raise SystemExit(f"Public report failed the check for {key}.")
+
+        public = Path("public-report")
+        public.mkdir()
+        (public / "index.html").write_bytes(report)
+        PY
+    - name: Upload Playwright report to GitHub Pages
+      if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+      uses: actions/upload-pages-artifact@v4
+      with:
+        path: public-report/
+
+  deploy-report:
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: github-pages
+    steps:
+      - name: Deploy the report
+        id: deployment
+        uses: actions/deploy-pages@v4
