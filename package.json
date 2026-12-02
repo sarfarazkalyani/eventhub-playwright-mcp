@@ -1,0 +1,21 @@
+{
+  "name": "mcp-driven-test-generation",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {},
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sarfarazkalyani/eventhub-playwright-mcp.git"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/sarfarazkalyani/eventhub-playwright-mcp/issues"
+  },
+  "homepage": "https://github.com/sarfarazkalyani/eventhub-playwright-mcp#readme",
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11"
+  }
+}
