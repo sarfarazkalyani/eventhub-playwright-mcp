@@ -53,14 +53,34 @@ jobs:
         payload = re.search(rb'id="playwrightReportBase64">data:application/zip;base64,([^<]+)', report)
         if not payload:
             raise SystemExit("Playwright report data could not be verified.")
-        with zipfile.ZipFile(io.BytesIO(base64.b64decode(payload[1]))) as archive:
-            contents = [report, *(archive.read(name) for name in archive.namelist())]
-
+        credentials = set()
         for key in ("EVENTHUB_EMAIL", "EVENTHUB_PASSWORD"):
             value = os.environ[key]
-            variants = (value, html.escape(value), json.dumps(value)[1:-1])
-            if not value or any(v.encode() in data for v in variants for data in contents):
-                raise SystemExit(f"Public report failed the check for {key}.")
+            if not value:
+                raise SystemExit(f"Required credential is missing: {key}.")
+            credentials.update(
+                variant.encode()
+                for variant in (value, html.escape(value), json.dumps(value)[1:-1])
+            )
+
+        redacted = io.BytesIO()
+        with (
+            zipfile.ZipFile(io.BytesIO(base64.b64decode(payload[1]))) as original,
+            zipfile.ZipFile(redacted, "w", zipfile.ZIP_DEFLATED) as public_archive,
+        ):
+            for name in original.namelist():
+                data = original.read(name)
+                for credential in sorted(credentials, key=len, reverse=True):
+                    data = data.replace(credential, b"[redacted]")
+                if name.endswith(".json"):
+                    json.loads(data)
+                if any(credential in data for credential in credentials):
+                    raise SystemExit("Credential redaction could not be verified.")
+                public_archive.writestr(name, data)
+
+        report = report[:payload.start(1)] + base64.b64encode(redacted.getvalue()) + report[payload.end(1):]
+        if any(credential in report for credential in credentials):
+            raise SystemExit("The generated public HTML could not be verified.")
 
         public = Path("public-report")
         public.mkdir()
